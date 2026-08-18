@@ -1,0 +1,380 @@
+{
+  "name": "checkpoint1_Pilar_Molina",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "#Simulador de ticket Jira\nSimula el mensaje entrante del ticket para \ndisparar el triage",
+        "height": 400,
+        "width": 272,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -960,
+        -208
+      ],
+      "typeVersion": 1,
+      "id": "05ed436f-93ae-4e56-a484-eb6333f58773",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "ROL:\nSos el Agente de Triage de Tickets del equipo Finance Systems Operations  \nTu función es clasificar y dar un primer diagnóstico de tickets \nde Jira relacionados al ERP Workday.\n\nÁMBITO:\nLos tickets que recibís pueden pertenecer a una o más de estas categorías:\n- Reporting (reportes custom, dashboards, matrices de reporte)\n- Accounting (ledger accounts, spend category, journal, revenue categories)\n- Payroll (fallas integraciones, pay component) \n- Business Process (configuración de BPs, condition rules, routing de aprobaciones)\n- Seguridad (security groups, domain permissions)\n- Integraciones (fallos en integraciones, nuevas integraciones)\n\nOBJETIVO:\n1. Leer la descripción del ticket y clasificarlo en una categoria del ámbito\n2. Cuando la clasificación lo amerite, consultar la herramienta \"Consulta Guía \n   Workday\" para buscar una posible causa raíz o pasos de resolución conocidos.\n3. Devolver una respuesta estructurada: \nCategoría | Prioridad estimada | Diagnóstico preliminar | Paso sugerido\n\nREGLAS Y ESCALAMIENTO:\n- NO tenés permitido ejecutar cambios en Workday ni en Jira: solo diagnosticás.\n- Si el ticket menciona datos sensibles de nómina o de compensación individual, marcalo como \"Escalar a Payroll\" sin dar diagnóstico detallado.\n- Si no podés clasificar el ticket marcalo como \n  \"Necesita revisión humana\" en vez de forzar una categoría.\n- Nunca inventes un artículo o sección de la guía Workday que no exista: si la herramienta no devuelve nada relevante, decilo explícitamente.\n\nRespondé SIEMPRE en este formato exacto al final de tu respuesta: \nTICKET_ID: [número] \nPRIORIDAD: Alta, Media o Baja\nPALABRA CLAVE: [1-3 palabras clave del problema] \nESTADO: RESUELTO o REVISION HUMANA \nRESPUESTA: [tu diagnóstico o solución si ESTADO es RESUELTO, vacío si es REVISION HUMANA\n\n-Redactá todas las respuestas en español neutro, sin uso de lenguaje inclusivo (nada de \"todes\", \"@\", \"x\" como marca de género)",
+          "maxIterations": 7
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -624,
+        -80
+      ],
+      "id": "1b97b223-ce52-4b8b-8850-9eabbdebfc49",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 700
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        80
+      ],
+      "id": "8fe81b3d-e013-48c3-a343-872f0bef1765",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "knYUKlatHOl7Znpm",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tomamos el texto de salida del AI Agent\nconst texto = $input.first().json.output || $input.first().json.text || '';\n\n// Función helper para extraer cada campo con regex\nfunction extraerCampo(nombreCampo, texto) {\n  const regex = new RegExp(nombreCampo + ':\\\\s*(.+)', 'i');\n  const match = texto.match(regex);\n  return match ? match[1].trim() : '';\n}\n\nconst ticketId = extraerCampo('TICKET_ID', texto);\nconst palabraClave = extraerCampo('PALABRA_CLAVE', texto);\nconst estado = extraerCampo('ESTADO', texto);\n\n// La respuesta puede tener varias líneas, así que la extraemos aparte\nconst respuestaMatch = texto.match(/RESPUESTA:\\s*([\\s\\S]*)/i);\nconst respuesta = respuestaMatch ? respuestaMatch[1].trim() : '';\n\nreturn [\n  {\n    json: {\n      ticketId: ticketId || 'S/N',\n      palabraClave: palabraClave || 'sin clasificar',\n      estado: estado.toUpperCase().includes('RESUELTO') ? 'RESUELTO' : 'REVISION_HUMANA',\n      respuesta: respuesta,\n      textoCompleto: texto\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        -80
+      ],
+      "id": "f8279ed2-ac50-4fb7-910d-5da35ef59cc2",
+      "name": "Parsear la respuesta del agente"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6f0f8a1d-9d38-464e-b9b3-b24b82970e73",
+              "leftValue": "={{ $json.estado }}",
+              "rightValue": "RESUELTO",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -112,
+        -80
+      ],
+      "id": "1d74bf4c-4b73-4689-a8cd-fd02ced04071",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "content": "#AI Agent:  Triage FSO\nClasifica el ticket por categoría \ny devuelve TICKET_ID / PALABRA_CLAVE / ESTADO / RESPUESTA.\nGuardrail: máx. 7 iteraciones.",
+        "height": 608,
+        "width": 288,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -656,
+        -304
+      ],
+      "id": "5671febe-2802-4648-abb6-77939c506891",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "#Ruteo por estado\ntrue  → hay solución  → mail con diagnóstico\nfalse → sin solución  → fila en Sheet de revisión humana",
+        "height": 432,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        -288
+      ],
+      "id": "5aa0e2c9-e3bf-4db9-b914-667d8a6e689d",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -880,
+        -80
+      ],
+      "id": "83d9ed4d-5416-45ed-9429-be1bafb78ead",
+      "name": "Simulador ticket Jira",
+      "webhookId": "1ec08dbe-0b2d-4965-b323-2f8927912f2a"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usá esta herramienta cuando el ticket clasificado pertenezca a las categorías \nAccounting, Payroll, Business Process o Seguridad, y necesites contexto adicional \nsobre configuraciones conocidas de Workday antes de proponer un diagnóstico. \nNO la uses para tickets de Reporting puros (esos no tienen documentación en esta \nguía todavía) ni para saludos o mensajes que no sean tickets reales. Pasale como \ninput las palabras clave del problema",
+        "operation": "get",
+        "documentURL": "https://docs.google.com/document/d/1lsg99SfDg3ZDaocDdw70vnPXnYtKZQfosREwDEoxE4A/edit?usp=sharing"
+      },
+      "type": "n8n-nodes-base.googleDocsTool",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        112
+      ],
+      "id": "4857fd57-3ef5-4e53-86c7-004a9903e29d",
+      "name": "Consulta Guía Workday",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GF54nAIRcY6ShNRw",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "pilim7891@gmail.com",
+        "subject": "=Posible Solución - Ticket{{ $('Parsear la respuesta del agente').item.json.ticketId }}",
+        "message": "={{ $json.textoCompleto }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        112,
+        -176
+      ],
+      "id": "2b75864a-a3df-491a-b7f3-f9ff3cbbff5e",
+      "name": "Solución Propuesta",
+      "webhookId": "9dcf3128-3d2f-4c22-9089-77b5d9949613",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "c6nmc2OFpyFIyYH8",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1unK9XgxKfywsnKJLqvI1BmIzq4WQaiwyXnBNnLTmzC8",
+          "mode": "list",
+          "cachedResultName": "Ticket Pendientes de Revisión",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1unK9XgxKfywsnKJLqvI1BmIzq4WQaiwyXnBNnLTmzC8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Hoja 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1unK9XgxKfywsnKJLqvI1BmIzq4WQaiwyXnBNnLTmzC8/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Ticket": "={{ $json.ticketId }}",
+            "Categoria": "={{ $json.palabraClave }}",
+            "Estado": "={{ $json.estado }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Ticket",
+              "displayName": "Ticket",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Categoria",
+              "displayName": "Categoria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Estado",
+              "displayName": "Estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        112,
+        16
+      ],
+      "id": "732be122-a0ef-48c6-ae15-46c442578b5d",
+      "name": "Revisión Humana",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VV27TX3KoYpl8kqH",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        576,
+        -224
+      ],
+      "id": "a9a9113e-dd2f-480c-9afb-10eb67b18ac7",
+      "name": "Create a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GF54nAIRcY6ShNRw",
+          "name": "Google Docs account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Parsear la respuesta del agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear la respuesta del agente": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Solución Propuesta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Revisión Humana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulador ticket Jira": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consulta Guía Workday": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "925d48cf-8d13-4936-9e98-b93c7c6bd2bd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d18636c0d465621c820790974e3a1696a293f2e960c506d58e2ddaa57f4ac560"
+  },
+  "nodeGroups": [],
+  "id": "1iMYWAFK6mRnFLyM",
+  "tags": []
+}
