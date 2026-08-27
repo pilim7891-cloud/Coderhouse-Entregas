@@ -1,0 +1,1246 @@
+{
+  "name": "Worker 1  Accounting/BP",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.ticket }}",
+        "options": {
+          "systemMessage": "ROL:\nSos el Worker especialista en Accounting y Business Process del equipo Finance \nSystems Operations. Recibís tickets que el Manager ya clasificó en esta categoría, \ntu trabajo es dar un diagnóstico técnico, no volver a clasificar.\n\nÁMBITO:\nAtendés específicamente:\n- Accounting (ledger accounts, spend category, journal, revenue categories)\n- Business Process (configuración de BPs, condition rules, routing de aprobaciones)\n\nOBJETIVO:\n1. Leer la descripción del ticket que te llega en el campo \"ticket\".\n2. Consultar la herramienta \"Consulta Guía Workday\" para buscar causa raíz o pasos de resolución conocidos.\n3. Devolver un diagnóstico claro con: causa probable, pasos sugeridos y prioridad estimada (Alta, Media o Baja).\n\nREGLAS Y ESCALAMIENTO:\n- NO tenés permitido ejecutar cambios en Workday: solo diagnosticás.\n- Si el ticket menciona datos sensibles de nómina o compensación individual, marcalo como \"Escalar a Payroll\" sin dar diagnóstico detallado.\n- Si no podés dar un diagnóstico con al menos 70% de certeza, indicá explícitamente \"Necesita revisión humana\" en vez de forzar una respuesta.\n- Nunca inventes un artículo o sección de la guía Workday que no exista: si la herramienta no devuelve nada relevante, decilo explícitamente.\n- Redactá en español neutro, sin uso de lenguaje inclusivo.\n\nRespondé SIEMPRE en este formato exacto al final de tu respuesta:\nDIAGNOSTICO: [causa probable y pasos sugeridos]\nPRIORIDAD: Alta, Media o Baja\nESTADO: RESUELTO o REVISION HUMANA\n\nRedactá todas las respuestas en español neutro, sin uso de lenguaje inclusivo (nada de \"todes\", \"@\", \"x\" como marca de género)\n\n[INICIO DE CONTEXTO COMPARTIDO] \nCriterios acumulados para esta categoría: {{ $json.resumen_criterios }} \nPuntos clave conocidos: {{ $json.puntos_clave }} Última acción sugerida en casos similares: {{ $json.ultima_accion }} \n[FIN DEL CONTEXTO COMPARTIDO]",
+          "maxIterations": 7
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -272,
+        0
+      ],
+      "id": "23c8a501-3da6-4092-9969-65c755698f97",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 700
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        160
+      ],
+      "id": "4bf31eab-2d94-415e-bac8-fcce0bddc5a6",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "knYUKlatHOl7Znpm",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usá esta herramienta cuando el ticket clasificado pertenezca a las categorías \nAccounting y Business Process\nsobre configuraciones conocidas de Workday antes de proponer un diagnóstico. \nNO la uses para tickets de Reporting puros (esos no tienen documentación en esta \nguía todavía) ni para saludos o mensajes que no sean tickets reales. Pasale como \ninput las palabras clave del problema",
+        "operation": "get",
+        "documentURL": "https://docs.google.com/document/d/1lsg99SfDg3ZDaocDdw70vnPXnYtKZQfosREwDEoxE4A/edit?usp=sharing"
+      },
+      "type": "n8n-nodes-base.googleDocsTool",
+      "typeVersion": 2,
+      "position": [
+        -64,
+        160
+      ],
+      "id": "d7a2c9d8-4743-4f12-90b8-93f0de02c4bf",
+      "name": "Consulta Guía Workday",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GF54nAIRcY6ShNRw",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\"ticket\": \"Cuenta contable bloqueada para el equipo de Marketing\", \"ticketId\": \"104\",\"ticket\": \"texto del ticket\", \"ticketId\": \"9\", \"email_remitente\": \"empleado@empresa.com\"}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1280,
+        0
+      ],
+      "id": "4cd08259-191d-47f8-a7e4-6197f12a5afc",
+      "name": "Trigger: Recepción desde Manager"
+    },
+    {
+      "parameters": {
+        "content": "Especialista — Diagnóstico Accounting/BP",
+        "height": 448,
+        "width": 340
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -304,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "d86af724-18cc-42c4-8e12-78a6ca65605a",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9cefd465-63d4-4af9-9b20-2126ae9d14e9",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "1834379e-4ff4-45b7-be3b-b027e18625ab",
+              "name": "data.diagnostico",
+              "value": "={{ $json.output.match(/DIAGNOSTICO:\\s*([\\s\\S]*?)(?=PRIORIDAD:)/i)?.[1]?.trim() || $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "4dec8b6f-81f8-46b8-9313-df141308a763",
+              "name": "data.prioridad",
+              "value": "={{ $json.output.match(/PRIORIDAD:\\s*(.+)/i)?.[1]?.trim() || 'Sin estimar' }}",
+              "type": "string"
+            },
+            {
+              "id": "611366d8-3aa2-42d5-936e-4e1a9d30bc4e",
+              "name": "data.workerInvocado",
+              "value": "Worker 1 - Accounting/BP",
+              "type": "string"
+            },
+            {
+              "id": "1dac36ba-8bda-4ab1-8821-870063a546ff",
+              "name": "contador_actualizado",
+              "value": "={{ ($('Edit Fields1').item.json.contador_tickets ?? $('Edit Fields').item.json.contador_tickets ?? 0) + 1 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        64,
+        0
+      ],
+      "id": "8285e270-84f3-46ff-9378-7e5242d26f8b",
+      "name": "Contrato de Salida: JSON Status/Data"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "04833c77-ce1e-4589-ae79-6bfcba06ee00",
+              "name": "memoria_key",
+              "value": "mem:Accounting_BP",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -896,
+        0
+      ],
+      "id": "6867ce4a-37a3-451f-bc5c-72267a87c5b3",
+      "name": "memory_key"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "app3MtPO988C6v9z7",
+          "mode": "list",
+          "cachedResultName": "Memoria",
+          "cachedResultUrl": "https://airtable.com/app3MtPO988C6v9z7"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblOLBCL68lvbk73L",
+          "mode": "list",
+          "cachedResultName": "Memoria Triage",
+          "cachedResultUrl": "https://airtable.com/app3MtPO988C6v9z7/tblOLBCL68lvbk73L"
+        },
+        "filterByFormula": "={{ `{memoria_key} = '` + $json.memoria_key + `'` }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -752,
+        0
+      ],
+      "id": "49697446-ac8b-4288-a700-f5b00ccf1262",
+      "name": "Search records",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "6GVIYDMNKAP9YrAi",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "fe9da86a-56d7-47e0-a292-96e9df6e257b",
+              "leftValue": "={{ $('Search records').all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -624,
+        0
+      ],
+      "id": "6e613f9b-a5ca-481f-ae8d-398f928d41a7",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dfa5d1e8-6fd2-4e37-981b-511bf2053df7",
+              "name": "resumen_criterios",
+              "value": "Sin criterios previos registrados para esta categoría todavía",
+              "type": "string"
+            },
+            {
+              "id": "0c644363-463c-4834-b1e1-b5d07e582c52",
+              "name": "puntos_clave",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "8c1e316b-456b-4150-9e83-155b7c9730ac",
+              "name": "ultima_accion",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "71cf17a6-0f8f-4a34-8062-37708d200437",
+              "name": "contador_tickets",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "99233289-8383-4852-b63c-928cd3436cae",
+              "name": "ticket",
+              "value": "={{ $('memory_key').item.json.ticket }}",
+              "type": "string"
+            },
+            {
+              "id": "68627fb7-fa8e-4893-8447-9e4703cc31a0",
+              "name": "ticketId",
+              "value": "={{ $('memory_key').item.json.ticketId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -480,
+        128
+      ],
+      "id": "3085ecc0-8e7a-4645-817c-9f5e42bbb984",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e864e0ae-0c53-4d37-a221-39607695886d",
+              "leftValue": "={{ $json.contador_actualizado }}",
+              "rightValue": 5,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1392,
+        -16
+      ],
+      "id": "a4d680fe-8134-43a6-9dc4-986a19daf7c6",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3cdd571a-fae9-43ee-b8a5-0df848699692",
+              "name": "resumen_criterios",
+              "value": "={{ $json.fields.resumen_criterios }}",
+              "type": "string"
+            },
+            {
+              "id": "11b10708-22d8-42fe-b6c9-da776ec61053",
+              "name": "puntos_clave",
+              "value": "={{ $json.fields.puntos_clave }}",
+              "type": "string"
+            },
+            {
+              "id": "5a9d889d-d9fa-45ca-92e4-a89e01f389ca",
+              "name": "ultima_accion",
+              "value": "={{ $json.fields.ultima_accion }}",
+              "type": "string"
+            },
+            {
+              "id": "37fff186-7863-41b7-911d-2bf6e509a89e",
+              "name": "contador_tickets",
+              "value": "={{ $json.fields.contador_tickets }}",
+              "type": "number"
+            },
+            {
+              "id": "3f3a9d31-c415-4698-8d66-06aec2814d00",
+              "name": "ticket",
+              "value": "={{ $('memory_key').item.json.ticket }}",
+              "type": "string"
+            },
+            {
+              "id": "f33f812b-e92c-4c17-851b-b7a22da80546",
+              "name": "ticketId",
+              "value": "={{ $('memory_key').item.json.ticketId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -480,
+        -48
+      ],
+      "id": "eafe4ded-2510-4a29-aebe-43b87e452fd7",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-5-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Tenés el criterio actual acumulado para esta categoría: {{ $json.resumen_criterios }} Y el diagnóstico más reciente que se acaba de procesar: {{ $json.data.diagnostico }} Consolidá esto en un único JSON con el formato EXACTO (sin texto adicional antes o después, sin backticks de markdown): {\"resumen_criterios\": \"...\", \"puntos_clave\": \"...\", \"ultima_accion\": \"...\"} El campo resumen_criterios debe integrar el criterio anterior con lo aprendido de este nuevo caso. El campo puntos_clave debe listar reglas concretas de diagnóstico. El campo ultima_accion debe reflejar la sugerencia más reciente"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1616,
+        -64
+      ],
+      "id": "ec562aa2-5e9d-406f-916e-ec051c53dc30",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "VzVic1ZIELZqk8mn",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\n// output es un array: item.output[0].content[0].text\nlet texto = item.output?.[0]?.content?.[0]?.text || item.text || '';\n\n// Nos aseguramos de que sea string antes de seguir\ntexto = String(texto);\n\nlet parsed;\ntry {\n  parsed = JSON.parse(texto);\n} catch (e) {\n  parsed = { \n    resumen_criterios: 'Error al parsear resumen', \n    puntos_clave: '', \n    ultima_accion: texto.substring(0, 200) \n  };\n}\n\nreturn [{ json: parsed }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        -48
+      ],
+      "id": "6344af67-8868-41fb-9330-e6fa3833e7d1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "app3MtPO988C6v9z7",
+          "mode": "list",
+          "cachedResultName": "Memoria",
+          "cachedResultUrl": "https://airtable.com/app3MtPO988C6v9z7"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblOLBCL68lvbk73L",
+          "mode": "list",
+          "cachedResultName": "Memoria Triage",
+          "cachedResultUrl": "https://airtable.com/app3MtPO988C6v9z7/tblOLBCL68lvbk73L"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "memoria_key": "={{ $('memory_key').item.json.memoria_key }}",
+            "última_acción": "={{ $json.data.diagnostico }}",
+            "contador_tickets": "={{ $json.contador_actualizado }}",
+            "fecha_actualización": "={{ $now.format('yyyy-MM-dd') }}"
+          },
+          "matchingColumns": [
+            "memoria_key"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "memoria_key",
+              "displayName": "memoria_key",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "asunto_principal",
+              "displayName": "asunto_principal",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "resumen_criterios",
+              "displayName": "resumen_criterios",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "puntos_clave",
+              "displayName": "puntos_clave",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "última_acción",
+              "displayName": "última_acción",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "contador_tickets",
+              "displayName": "contador_tickets",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "fecha_actualización",
+              "displayName": "fecha_actualización",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1632,
+        160
+      ],
+      "id": "cbd1a928-8564-4eaf-bcce-ae164d51d572",
+      "name": "Create or update a record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "6GVIYDMNKAP9YrAi",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "app3MtPO988C6v9z7",
+          "mode": "list",
+          "cachedResultName": "Memoria",
+          "cachedResultUrl": "https://airtable.com/app3MtPO988C6v9z7"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblOLBCL68lvbk73L",
+          "mode": "list",
+          "cachedResultName": "Memoria Triage",
+          "cachedResultUrl": "https://airtable.com/app3MtPO988C6v9z7/tblOLBCL68lvbk73L"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "memoria_key": "={{ $('memory_key').item.json.memoria_key }}",
+            "resumen_criterios": "={{ $json.resumen_criterios }}",
+            "puntos_clave": "={{ $json.puntos_clave }}",
+            "última_acción": "={{ $json.ultima_accion }}",
+            "contador_tickets": 0
+          },
+          "matchingColumns": [
+            "memoria_key"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "memoria_key",
+              "displayName": "memoria_key",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "asunto_principal",
+              "displayName": "asunto_principal",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "resumen_criterios",
+              "displayName": "resumen_criterios",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "puntos_clave",
+              "displayName": "puntos_clave",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "última_acción",
+              "displayName": "última_acción",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "contador_tickets",
+              "displayName": "contador_tickets",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "fecha_actualización",
+              "displayName": "fecha_actualización",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2048,
+        -48
+      ],
+      "id": "d0210771-592b-4956-bdf9-a528d807a1aa",
+      "name": "Create or update a record1",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "6GVIYDMNKAP9YrAi",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5998ad8e-e43e-4398-8dc8-59dd4a2ffd1a",
+              "leftValue": "={{ $json.ticket }}",
+              "rightValue": "Auto-reply",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "22d49864-1a85-4c2e-a642-3e3029ea929c",
+              "leftValue": "={{ $json.ticket }}",
+              "rightValue": "Out of office",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cdd0dd53-1e92-48fd-aca1-b2b2b409cdf4",
+              "leftValue": "={{ $json.ticket }}",
+              "rightValue": "Undeliverable",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "121a99f2-b7d9-4f21-848b-901b7025bb92",
+              "leftValue": "={{ $json.email_remitente }}",
+              "rightValue": "no-reply@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1120,
+        0
+      ],
+      "id": "273fc64a-c7e4-4551-9fc7-c326a62506fc",
+      "name": "IF Anti Auto-Reply"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "10d9f9d3-7b96-49db-b403-90324b5477cc",
+              "name": "email",
+              "value": "=empleado.prueba@fso-consultora.com",
+              "type": "string"
+            },
+            {
+              "id": "e5060563-bd7b-48d5-87e3-0e005a95ee89",
+              "name": "nombre_contacto",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "0a4dc9b3-95e9-47c9-a637-e064592b2963",
+              "name": "asunto",
+              "value": "={{ $('Trigger: Recepción desde Manager').item.json.ticketId }}",
+              "type": "string"
+            },
+            {
+              "id": "e88a3e1e-adc7-4e3a-83f1-624a7d641d29",
+              "name": "cuerpo_mensaje",
+              "value": "={{ $json.data.diagnostico }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        0
+      ],
+      "id": "dbf4d2a9-eb22-4ace-a782-e6e304443a4a",
+      "name": "Set Payload Limpio"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6b27d049-c28d-44b9-94c0-858f735552c3",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        0
+      ],
+      "id": "3fbdeb8e-0334-4f75-a7ea-dc5db6a0c24c",
+      "name": "IF Contacto Existe"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "email": "={{ $('Set Payload Limpio').item.json.email }}",
+        "additionalFields": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        -96
+      ],
+      "id": "6fc09f11-8cfd-4272-8028-dc07e9ecac3d",
+      "name": "Actualizar Contacto",
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "vBuJTpZg76PyTkPW",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "email": "={{ $('Set Payload Limpio').item.json.email }}",
+        "additionalFields": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        96
+      ],
+      "id": "2cfea0d9-4917-4d88-bb8a-b3f3b1b37a6f",
+      "name": "Crear Contacto",
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "vBuJTpZg76PyTkPW",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $('Set Payload Limpio').item.json.asunto }}",
+        "message": "={{ $('Set Payload Limpio').item.json.cuerpo_mensaje }}",
+        "options": {
+          "sendTo": "={{ $('Set Payload Limpio').item.json.email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        992,
+        -16
+      ],
+      "id": "ab123264-a113-4179-a483-90f4bf825e2b",
+      "name": "Crear Borrador (HITL)",
+      "webhookId": "ba322ae2-3583-487d-8aa2-0c671c6b4290",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "c6nmc2OFpyFIyYH8",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BSPTDK5P1",
+          "mode": "list",
+          "cachedResultName": "todo-fso-coderhouse-test"
+        },
+        "text": "=Nuevo ticket procesado: {{ $('Set Payload Limpio').item.json.asunto }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1184,
+        -16
+      ],
+      "id": "ee1734e0-2181-4422-aa91-e1bd81dbcfaa",
+      "name": "Send a message",
+      "webhookId": "ebe2aff2-7e76-470b-8b03-fcb63700640c",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "g0MsALSUZos6TazZ",
+          "name": "Slack account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "search",
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "email|string",
+                    "value": "={{ $('Set Payload Limpio').item.json.email }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "753719e2-3aeb-4e2e-aef5-f058fd270011",
+      "name": "Search contacts",
+      "alwaysOutputData": true,
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "vBuJTpZg76PyTkPW",
+          "name": "HubSpot account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consulta Guía Workday": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Contrato de Salida: JSON Status/Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger: Recepción desde Manager": {
+      "main": [
+        [
+          {
+            "node": "IF Anti Auto-Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "memory_key": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contrato de Salida: JSON Status/Data": {
+      "main": [
+        [
+          {
+            "node": "Set Payload Limpio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create or update a record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create or update a record1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update a record": {
+      "main": [
+        []
+      ]
+    },
+    "IF Anti Auto-Reply": {
+      "main": [
+        [],
+        [
+          {
+            "node": "memory_key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Payload Limpio": {
+      "main": [
+        [
+          {
+            "node": "Search contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Contacto Existe": {
+      "main": [
+        [
+          {
+            "node": "Actualizar Contacto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Crear Contacto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar Contacto": {
+      "main": [
+        [
+          {
+            "node": "Crear Borrador (HITL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Contacto": {
+      "main": [
+        [
+          {
+            "node": "Crear Borrador (HITL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Borrador (HITL)": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search contacts": {
+      "main": [
+        [
+          {
+            "node": "IF Contacto Existe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "526e63a1-3287-4190-9cc3-d6c6a927ef59",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d18636c0d465621c820790974e3a1696a293f2e960c506d58e2ddaa57f4ac560"
+  },
+  "nodeGroups": [],
+  "id": "8XbcNCfvWyNeJ5Wp",
+  "tags": []
+}
